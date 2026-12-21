@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EURUSD Bot — EA Accounts</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1220; --card:#161e2e; --line:#26324a; --text:#e5e9f0; --mute:#94a3b8; --green:#10b981; --red:#ef4444; --amber:#f59e0b; --blue:#3b82f6; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:16px; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,sans-serif; max-width:640px; margin-inline:auto; }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:var(--mute); font-size:13px; margin-bottom:16px; }
+  a { color:var(--blue); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  input[type=text], input[type=tel] { width:100%; padding:11px; border-radius:8px; border:1px solid var(--line); background:#0f1626; color:var(--text); font-size:15px; margin-bottom:8px; }
+  button { padding:10px 14px; border-radius:8px; border:0; font-weight:600; font-size:14px; background:var(--blue); color:#fff; }
+  button.sec { background:#26324a; } button.bad { background:var(--red); } button.ok { background:var(--green); }
+  .key { font-family:ui-monospace,monospace; font-size:12px; word-break:break-all; background:#0f1626; padding:8px; border-radius:6px; margin:6px 0; }
+  .pill { font-size:11px; padding:3px 8px; border-radius:999px; font-weight:700; }
+  .on { background:rgba(16,185,129,.18); color:var(--green); } .off { background:rgba(239,68,68,.18); color:var(--red); } .mute { background:#26324a; color:var(--mute); }
+  .small { font-size:12px; color:var(--mute); } .ev { font-size:12px; border-top:1px solid var(--line); padding:5px 0; }
+  label.chk { display:inline-flex; gap:6px; align-items:center; margin-right:12px; font-size:14px; }
+  .warn { border-color:var(--amber); color:var(--amber); }
+</style>
+</head>
+<body>
+<h1>EA accounts</h1>
+<div class="sub">MT5 accounts allowed to auto-trade your signals. <a href="/">← Back to dashboard</a></div>
+<div id="msg"></div>
+<div class="card">
+  <strong>Add account</strong>
+  <input id="newLogin" type="tel" inputmode="numeric" placeholder="MT5 login number (digits only)">
+  <input id="newName" type="text" placeholder="Name (e.g. Client A)">
+  <div class="row" style="margin-bottom:10px">
+    <label class="chk"><input type="checkbox" id="mScalp" checked> Scalp</label>
+    <label class="chk"><input type="checkbox" id="mIct"> ICT 15m</label>
+  </div>
+  <button id="addBtn">Add account</button>
+</div>
+<div id="list"></div>
+<script src="ea.js"></script>
+</body>
+</html>

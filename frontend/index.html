@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f19">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EURUSD Bot">
+  <title>EUR/USD Kill Zone Bot</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       LOGIN OVERLAY
+       ═══════════════════════════════════════════════════════════════ -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <div class="login-logo">
+        <svg width="40" height="40" viewBox="0 0 28 28" fill="none">
+          <rect width="28" height="28" rx="6" fill="#10b981"/>
+          <path d="M8 18L12 12L16 16L20 8" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <h1>EUR/USD<span class="logo-pro">KillZone</span></h1>
+      </div>
+      <p class="login-subtitle">Enter your password to access the dashboard</p>
+
+      <form class="login-form" id="loginForm" onsubmit="return false;">
+        <div class="login-input-wrap">
+          <input
+            type="password"
+            id="loginPassword"
+            class="login-input"
+            placeholder="Password"
+            autocomplete="current-password"
+          />
+          <button type="submit" class="login-btn" id="loginBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            Unlock
+          </button>
+        </div>
+        <div class="login-error" id="loginError"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       CHANGE PASSWORD MODAL (Admin only)
+       ═══════════════════════════════════════════════════════════════ -->
+  <div class="modal-overlay" id="changePasswordModal" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Change Access Password</h3>
+        <button class="modal-close" id="closePasswordModal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">Enter your master password and the new access password. Anyone currently logged in with the old access password will be signed out immediately.</p>
+        <div class="modal-input-wrap">
+          <label>Master Password</label>
+          <input type="password" id="masterPasswordConfirm" class="modal-input" placeholder="Required to confirm this change" />
+        </div>
+        <div class="modal-input-wrap">
+          <label>New Access Password</label>
+          <input type="password" id="newAccessPassword" class="modal-input" placeholder="Min 4 characters" />
+        </div>
+        <div class="modal-input-wrap">
+          <label>Confirm Password</label>
+          <input type="password" id="confirmAccessPassword" class="modal-input" placeholder="Re-type password" />
+        </div>
+        <div class="modal-error" id="passwordModalError"></div>
+        <div class="modal-success" id="passwordModalSuccess"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-modal-secondary" id="cancelPasswordChange">Cancel</button>
+        <button class="btn-modal-primary" id="savePasswordChange">Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MAIN DASHBOARD
+       ═══════════════════════════════════════════════════════════════ -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <rect width="28" height="28" rx="6" fill="#10b981"/>
+          <path d="M8 18L12 12L16 16L20 8" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="logo-text">EUR/USD<span class="logo-pro">KillZone</span></span>
+      </div>
+      <div class="connection-status" id="connectionStatus">
+        <span class="status-dot" id="statusDot"></span>
+        <span class="status-text" id="statusText">Checking...</span>
+      </div>
+    </div>
+
+    <div class="header-center">
+      <div class="demo-toggle" id="demoToggleWrap">
+        <span class="toggle-label demo-label">Demo</span>
+        <label class="switch switch-demo">
+          <input type="checkbox" id="demoToggle">
+          <span class="slider"></span>
+        </label>
+        <span class="toggle-status demo-status" id="demoStatus">OFF</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="user-badge" id="userBadge" style="display:none;">
+        <span class="user-role" id="userRole">USER</span>
+      </div>
+      <button class="btn-logout" id="logoutBtn" title="Logout">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="dashboard" id="dashboardMain">
+
+    <!-- SESSION STATUS: Kill Zone + HTF Bias -->
+    <section class="grid-row full-width">
+      <div class="card card-pairs">
+        <div class="card-header">
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            Session &amp; Bias
+          </h2>
+          <span class="live-badge" id="liveBadge">&#9679; LIVE</span>
+        </div>
+        <div class="pairs-grid single-pair">
+          <div class="pair-card active" id="killzone-card">
+            <div class="pair-header">
+              <span class="pair-symbol">Kill Zone</span>
+            </div>
+            <div class="pair-price" id="killzoneLabel">--</div>
+            <div class="pair-change" id="killzoneWindow">--</div>
+          </div>
+          <div class="pair-card active" id="htfbias-card">
+            <div class="pair-header">
+              <span class="pair-symbol">Higher-Timeframe Bias</span>
+            </div>
+            <div class="pair-price" id="htfBiasLabel">--</div>
+            <div class="pair-change" id="htfBiasReason">--</div>
+          </div>
+          <div class="pair-card active" id="price-card">
+            <div class="pair-header">
+              <span class="pair-symbol">EUR/USD</span>
+            </div>
+            <div class="pair-price" id="currentPriceLabel">--</div>
+            <div class="pair-change" id="priceChangeLabel">--</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-row">
+
+      <div class="card card-setup">
+        <div class="card-header">
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            Setup Generator
+          </h2>
+          <span class="setup-symbol-label">EUR/USD</span>
+        </div>
+        <div class="setup-body">
+          <p class="setup-desc">ICT Kill Zone uses liquidity sweep + CHoCH + FVG/IFVG confluence gated by higher-timeframe bias. Scalping mode runs the same ICT model on the 5-minute chart (an EMA-cross model is available in settings). Nothing runs automatically — pick a mode, then tap Generate Setup.</p>
+
+          <button class="btn-mode" id="modeBtn" type="button" style="width:100%; margin-top: 12px;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v18M16 3v18M3 8h5M3 16h5M16 8h5M16 16h5"/></svg>
+            Strategy: ICT
+          </button>
+
+          <button class="btn-generate" id="generateBtn" style="width:100%; margin-top: 10px;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            Generate Setup
+          </button>
+
+          <div class="setup-result" id="setupResult" style="display:none;">
+            <div class="signal-badge" id="signalBadge">HOLD</div>
+            <div class="score-ring">
+              <svg viewBox="0 0 120 120">
+                <circle class="score-bg" cx="60" cy="60" r="50"/>
+                <circle class="score-progress" id="scoreProgress" cx="60" cy="60" r="50"/>
+              </svg>
+              <div class="score-text">
+                <span class="score-number" id="scoreNumber">0</span>
+                <span class="score-label">% Setup</span>
+              </div>
+            </div>
+            <div class="setup-details" id="setupDetails"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- API USAGE CARD -->
+      <div class="card card-usage">
+        <div class="card-header">
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            API Usage
+          </h2>
+          <span class="badge-source" id="apiPlanBadge">--</span>
+        </div>
+        <div class="usage-body">
+
+          <div class="usage-metric-row">
+            <div class="usage-metric">
+              <span class="usage-metric-label">Used This Minute</span>
+              <span class="usage-metric-value" id="apiUsed">--</span>
+            </div>
+            <div class="usage-metric">
+              <span class="usage-metric-label">Remaining</span>
+              <span class="usage-metric-value" id="apiRemaining">--</span>
+            </div>
+          </div>
+
+          <div class="credit-bar-container">
+            <div class="credit-bar-labels">
+              <span>0</span>
+              <span id="creditBarLimit">--</span>
+            </div>
+            <div class="credit-bar-bg">
+              <div class="credit-bar-fill" id="creditBarFill" style="width: 0%"></div>
+            </div>
+            <div class="credit-bar-text" id="creditBarText">Loading...</div>
+          </div>
+
+          <div class="usage-details">
+            <div class="usage-detail-item">
+              <span class="usage-detail-label">Plan</span>
+              <span class="usage-detail-value" id="apiPlan">--</span>
+            </div>
+            <div class="usage-detail-item">
+              <span class="usage-detail-label">Daily Used</span>
+              <span class="usage-detail-value" id="apiDailyUsed">--</span>
+            </div>
+            <div class="usage-detail-item">
+              <span class="usage-detail-label">Daily Limit</span>
+              <span class="usage-detail-value" id="apiDailyLimit">--</span>
+            </div>
+            <div class="usage-detail-item">
+              <span class="usage-detail-label">Resets In</span>
+              <span class="usage-detail-value" id="apiResetIn">--</span>
+            </div>
+            <div class="usage-detail-item">
+              <span class="usage-detail-label">Requests/Min</span>
+              <span class="usage-detail-value" id="apiReqPerMin">--</span>
+            </div>
+          </div>
+
+          <div class="usage-hint">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            <span>API credits replenish every minute. Credits appear after your first market data call.</span>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- BACKTEST PANEL -->
+    <section class="grid-row full-width" id="backtestSection" style="display:none;">
+      <div class="card card-backtest">
+        <div class="card-header">
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Backtest Mode
+          </h2>
+          <div class="header-actions">
+            <span class="bt-mode-badge" id="btModeBadge">DRAFT</span>
+            <button class="btn-admin" id="btResetDefaultsBtn" title="Reset everything to defaults">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              Reset to Default
+            </button>
+            <button class="btn-go-live" id="btGoLiveBtn" style="display:none;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              Go Live
+            </button>
+          </div>
+        </div>
+        <div class="backtest-body">
+          <div class="bt-settings-grid" id="btSettingsGrid"></div>
+          <div class="bt-controls-row">
+            <div class="bt-control"><label>Strategy</label><select id="btMode"><option value="ict">ICT Kill Zone (15m)</option><option value="scalp">Scalping (5m)</option></select></div>
+            <div class="bt-control"><label>Spread (0.0001 = 1 pip)</label><input type="number" id="btSpread" value="0.00010" step="0.00001" min="0"></div>
+            <div class="bt-control"><label>Slippage (price)</label><input type="number" id="btSlippage" value="0.00002" step="0.00001" min="0"></div>
+            <div class="bt-control"><label>Start Balance ($)</label><input type="number" id="btStartBal" value="10000" step="1000" min="100"></div>
+            <div class="bt-control"><label>Risk / Trade (%)</label><input type="number" id="btRisk" value="1" step="0.5" min="0.1" max="10"></div>
+            <div class="bt-control bt-control-run"><button class="btn-run-bt" id="btRunBtn">Run Backtest</button></div>
+            <div class="bt-control bt-control-run"><button class="btn-run-bt" id="btCompareBtn" style="background:#26324a">Compare filters</button></div>
+          </div>
+          <div class="bt-compare" id="btCompare" style="display:none;"></div>
+          <div class="bt-results" id="btResults" style="display:none;">
+            <div class="bt-stats-row" id="btStatsRow"></div>
+            <div class="bt-trades-wrap"><h3>Trade Log</h3><div class="bt-trades-list" id="btTradesList"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-row full-width" id="watcherSection" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>Auto Watcher &amp; Alerts</h2>
+          <span class="watch-badge off" id="watchBadge">OFF</span>
+        </div>
+        <div class="watch-body">
+          <label class="watch-row"><input type="checkbox" id="watchEnabled"> <span>Watch for setups in the background (works with the site closed)</span></label>
+          <div class="watch-row">
+            <span>Check every</span>
+            <input type="number" id="watchInterval" min="1" max="240" value="5" class="watch-num"> <span>minutes</span>
+          </div>
+          <div class="watch-row">
+            <label><input type="checkbox" id="watchModeIct" checked> ICT</label>
+            <label><input type="checkbox" id="watchModeScalp"> Scalp</label>
+            <label><input type="checkbox" id="watchSessionOnly" checked> Only during sessions (saves API credits)</label>
+          </div>
+          <div class="watch-row">
+            <button class="watch-btn primary" id="watchSave">Save</button>
+            <button class="watch-btn" id="watchRunNow">Check now</button>
+          </div>
+          <div class="watch-status" id="watchStatus">Loading…</div>
+          <hr class="watch-hr">
+          <div class="watch-row">
+            <button class="watch-btn primary" id="pushEnableBtn">Enable notifications on this device</button>
+            <button class="watch-btn" id="pushTestBtn" style="display:none;">Send test</button>
+            <button class="watch-btn" id="installBtn" style="display:none;">Install app</button>
+          </div>
+          <div class="watch-hint" id="pushHint"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid-row">
+      <div class="card card-signals">
+        <div class="card-header">
+          <h2>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+            Signal Log <span class="log-count" id="logCount"></span>
+          </h2>
+          <div class="header-actions">
+            <button class="btn-admin" id="clearLogBtn" style="display:none;">Clear</button>
+            <button class="btn-admin" id="adminSettingsBtn" style="display:none;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              Settings
+            </button>
+            <button class="btn-admin" id="backtestToggleBtn" style="display:none;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              Backtest
+            </button>
+          </div>
+        </div>
+        <div class="signals-body">
+          <div class="signal-list" id="signalList">
+            <div class="signal-empty">Signals will appear here when setups are generated.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+  </html>
+
+
+  
