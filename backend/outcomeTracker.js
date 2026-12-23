@@ -78,7 +78,7 @@ function evaluate(entry, closedNewestFirst, { spread = 0.0001, slippage = 0 } = 
       // before price could trade through the entry. A normal wick/close after
       // touching the limit is not a pre-fill invalidation.
       const invalidateAt = Number(entry.entryInvalidateAt);
-      if (entry.mode === 'scalp' && Number.isFinite(invalidateAt) &&
+      if ((entry.mode === 'scalp' || entry.mode === 'orb') && Number.isFinite(invalidateAt) &&
           (buy ? o < invalidateAt : o > invalidateAt)) {
         status = 'cancelled'; closedAt = b.datetime;
         note = 'Scalp setup invalidated: price opened beyond the FVG boundary before entry';

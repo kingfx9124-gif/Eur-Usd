@@ -131,7 +131,23 @@ const DEFAULTS = Object.freeze({
   SC_PD_MODE: 1,                // premium/discount as a score bonus/penalty for scalps (0 off, 2 hard)
   SC_NEWS_MODE: 1,              // no new scalps around CPI / NFP / FOMC
   SC_MIN_ATR_PRICE: 0.0003,     // EUR/USD: skip when 5m ATR is under this (0.0003 = 3 pips) — too quiet, the spread eats the move (0 = off)
-  SC_MAX_ATR_PRICE: 0.0015      // skip when 5m ATR is above this (0.0015 = 15 pips) — news spike / disorderly (0 = off)
+  SC_MAX_ATR_PRICE: 0.0015,     // skip when 5m ATR is above this (0.0015 = 15 pips) — news spike / disorderly (0 = off)
+
+  // ── ORB mode: opening-range retest scalper (first 5m candle of London / New York) ──
+  SC_ORB_LONDON: 1,             // trade the London opening range
+  SC_ORB_NY: 1,                 // trade the New York opening range (08:00 ET)
+  SC_ORB_MIN_RANGE_ATR: 0.4,    // opening candle must be at least this many ATR (else noise)
+  SC_ORB_MAX_RANGE_ATR: 2.5,    // ... and at most this many (else the stop is too wide)
+  SC_ORB_RETEST_MAX_MIN: 30,    // the retest must come within this many minutes of the break (momentum fades)
+  SC_ORB_MAX_AGE_MIN: 150,      // no new ORB entries later than this after the open
+  SC_ORB_RETEST_TOL_ATR: 0.25,  // how close to the range edge counts as a retest
+  SC_ORB_MIN_ER: 0.2,           // trend-vs-chop: efficiency ratio of the last 24 candles must be at least this
+  SC_ORB_REQUIRE_HTF: 1,        // 1 = must agree with the 1H trend
+  SC_ORB_SL_BUFFER_ATR: 0.1,    // stop sits this far beyond the signal bar
+  SC_ORB_MAX_SL_ATR: 2,         // reject if the stop is wider than this many ATR
+  SC_ORB_MAX_WICK: 0.4,         // confirmation candle: opposite wick at most this fraction of its range
+  SC_ORB_TP1_R: 1,              // TP1 in R
+  SC_ORB_TP2_R: 2               // TP2 in R (the video's 1.5-2R)
 });
 
 // Deep-copy helper so mutations never touch DEFAULTS
@@ -273,7 +289,11 @@ function toEngineConfig(settings) {
     SC_EXTENDED_ATR: s.SC_EXTENDED_ATR, SC_EMA_STRETCH_ATR: s.SC_EMA_STRETCH_ATR, SC_MAX_SL_ATR_MULT: s.SC_MAX_SL_ATR_MULT,
     SC_MIN_SL_ATR: s.SC_MIN_SL_ATR, SC_ENTRY_TTL_BARS: s.SC_ENTRY_TTL_BARS, SC_MAX_LIMIT_DIST_ATR: s.SC_MAX_LIMIT_DIST_ATR,
     SC_PD_MODE: s.SC_PD_MODE, SC_NEWS_MODE: s.SC_NEWS_MODE,
-    SC_MIN_ATR_PRICE: s.SC_MIN_ATR_PRICE, SC_MAX_ATR_PRICE: s.SC_MAX_ATR_PRICE
+    SC_MIN_ATR_PRICE: s.SC_MIN_ATR_PRICE, SC_MAX_ATR_PRICE: s.SC_MAX_ATR_PRICE,
+    SC_ORB_LONDON: s.SC_ORB_LONDON, SC_ORB_NY: s.SC_ORB_NY, SC_ORB_MIN_RANGE_ATR: s.SC_ORB_MIN_RANGE_ATR, SC_ORB_MAX_RANGE_ATR: s.SC_ORB_MAX_RANGE_ATR,
+    SC_ORB_RETEST_MAX_MIN: s.SC_ORB_RETEST_MAX_MIN, SC_ORB_MAX_AGE_MIN: s.SC_ORB_MAX_AGE_MIN, SC_ORB_RETEST_TOL_ATR: s.SC_ORB_RETEST_TOL_ATR,
+    SC_ORB_MIN_ER: s.SC_ORB_MIN_ER, SC_ORB_REQUIRE_HTF: s.SC_ORB_REQUIRE_HTF, SC_ORB_SL_BUFFER_ATR: s.SC_ORB_SL_BUFFER_ATR,
+    SC_ORB_MAX_SL_ATR: s.SC_ORB_MAX_SL_ATR, SC_ORB_MAX_WICK: s.SC_ORB_MAX_WICK, SC_ORB_TP1_R: s.SC_ORB_TP1_R, SC_ORB_TP2_R: s.SC_ORB_TP2_R
   };
 }
 

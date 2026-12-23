@@ -28,7 +28,7 @@
 const { readJson, writeJson } = require('./jsonStore');
 
 const CONFIG_FILE = 'watcher-config.json';
-const VALID_MODES = ['ict', 'scalp'];
+const VALID_MODES = ['ict', 'scalp', 'orb'];
 const MIN_INTERVAL = 1;
 const MAX_INTERVAL = 240;
 const { timeframeMinutes } = require('./timeUtils');

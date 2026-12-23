@@ -44,13 +44,14 @@ class BacktestEngine {
    */
   constructor(settings, options = {}) {
     this.settings = settings;
-    this.mode = options.mode === 'scalp' ? 'scalp' : 'ict';
+    this.mode = ['scalp', 'orb'].includes(options.mode) ? options.mode : 'ict';
+    const fast = this.mode !== 'ict';
     this.spread = Number.isFinite(parseFloat(options.spread)) ? parseFloat(options.spread) : 0.00010;   // EUR/USD typical spread ~0.5-1.2 pips (0.0001 = 1 pip)
     this.slippage = Number.isFinite(parseFloat(options.slippage)) ? parseFloat(options.slippage) : 0.00002; // per market fill / stop exit
     this.startingBalance = Number.isFinite(parseFloat(options.startingBalance)) ? parseFloat(options.startingBalance) : 10000;
     this.riskPerTrade = Number.isFinite(parseFloat(options.riskPerTrade)) ? parseFloat(options.riskPerTrade) : 1; // % of balance risked per trade
     this.pendingTtlBars = parseInt(options.pendingTtlBars ?? 3);
-    this.viewWindow = parseInt(options.viewWindow) || (this.mode === 'scalp' ? 200 : 100);
+    this.viewWindow = parseInt(options.viewWindow) || (fast ? 200 : 100);
     this.timeframe = options.timeframe || null;
   }
 
@@ -65,7 +66,7 @@ class BacktestEngine {
 
     // Work oldest-first for the walk
     const chrono = [...ohlcvNewestFirst].reverse();
-    const engine = createEngine(this.mode, this.settings, this.timeframe || (this.mode === 'scalp' ? '5min' : '15min'));
+    const engine = createEngine(this.mode, this.settings, this.timeframe || (fast ? '5min' : '15min'));
 
     // Bar length (for "when did this bar close"). Prefer the declared
     // timeframe; otherwise infer it from the spacing of the data.
@@ -84,7 +85,7 @@ class BacktestEngine {
     const counts = { signals: 0, filled: 0, expired: 0, cancelled: 0 };
 
     // Warm-up: strategy needs enough bars to find swings/FVGs/EMAs.
-    const minBars = (this.mode === 'scalp' && scalpUsesEma(this.settings))
+    const minBars = this.mode === 'orb' ? 70 : (this.mode === 'scalp' && scalpUsesEma(this.settings))
       ? Math.max(this.settings.SCALP_EMA_SLOW ?? 21, this.settings.SCALP_RSI_PERIOD ?? 14) + 10
       : (this.settings.LIQUIDITY_LOOKBACK ?? 40) + (this.settings.SWING_WIDTH ?? 2) * 2 + 10;
 
@@ -128,7 +129,7 @@ class BacktestEngine {
 
         // A gap beyond the scalp FVG far edge invalidates the limit before
         // it can fill. Ordinary intrabar movement through the zone is a fill.
-        if (this.mode === 'scalp' && Number.isFinite(p.entryInvalidateAt) &&
+        if (this.mode !== 'ict' && Number.isFinite(p.entryInvalidateAt) &&
             (buy ? open < p.entryInvalidateAt : open > p.entryInvalidateAt)) {
           cancelled = true;
         } else if (buy ? open <= p.stopLoss : open >= p.stopLoss) {

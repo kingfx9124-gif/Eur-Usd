@@ -15,6 +15,7 @@
  */
 const StrategyEngine = require('./strategyEngine');
 const ScalpStrategyEngine = require('./scalpStrategyEngine');
+const OrbEngine = require('./orbEngine');
 const { timeframeMinutes } = require('./timeUtils');
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
@@ -54,12 +55,14 @@ function scalpOverrides(cfg = {}) {
 }
 
 /**
- * @param {'ict'|'scalp'} mode
+ * @param {'ict'|'scalp'|'orb'} mode
  * @param {object} cfg        engine config (SettingsStore.toEngineConfig output)
  * @param {string} timeframe  e.g. '15min' / '5min'
  */
 function createEngine(mode, cfg = {}, timeframe = '15min') {
   const tfMin = timeframeMinutes(timeframe);
+
+  if (mode === 'orb') return new OrbEngine(cfg);   // opening-range retest scalper (5min)
 
   if (mode === 'scalp') {
     if (scalpUsesEma(cfg)) return new ScalpStrategyEngine(cfg);
@@ -81,6 +84,7 @@ function createEngine(mode, cfg = {}, timeframe = '15min') {
 
 /** Which model a mode resolves to — used for labels in the UI. */
 function modelFor(mode, cfg = {}) {
+  if (mode === 'orb') return 'orb';
   if (mode === 'scalp') return scalpUsesEma(cfg) ? 'ema' : 'ict';
   return 'ict';
 }

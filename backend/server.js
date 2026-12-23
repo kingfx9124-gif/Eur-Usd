@@ -81,7 +81,7 @@ let TwelveDataService, StrategyEngine, tdService, strategy;
 let servicesLoaded = false;
 let servicesError = null;
 
-let strategyMode = 'scalp'; // 'ict' | 'scalp'  (what the manual Generate button runs)
+let strategyMode = 'scalp'; // 'ict' | 'scalp' | 'orb'  (what the manual Generate button runs)
 
 const state = {
   lastPrice: null,
@@ -114,12 +114,15 @@ function candleCacheTtlMs(timeframe) {
   return 6 * 60 * 1000;
 }
 
+const isFastMode = m => m === 'scalp' || m === 'orb';   // both run on the 5min chart
+const parseMode = m => (['ict', 'scalp', 'orb'].includes(m) ? m : 'ict');
+
 function activeTimeframe(mode = strategyMode) {
-  return mode === 'scalp' ? SCALP_TIMEFRAME : DEFAULT_TIMEFRAME;
+  return isFastMode(mode) ? SCALP_TIMEFRAME : DEFAULT_TIMEFRAME;
 }
 
 function activeLookback(mode = strategyMode) {
-  return mode === 'scalp' ? SCALP_CANDLE_LOOKBACK : CANDLE_LOOKBACK;
+  return isFastMode(mode) ? SCALP_CANDLE_LOOKBACK : CANDLE_LOOKBACK;
 }
 
 const candleCache = new Map();   // timeframe -> { candles, time, size }
@@ -357,7 +360,9 @@ app.get('/api/status', requireAuth, (req, res) => {
     strategyMode,
     closedCandlesOnly: CLOSED_CANDLES_ONLY,
     strategy: {
-      name: strategyMode === 'scalp'
+      name: strategyMode === 'orb'
+        ? `ORB Scalping (${SCALP_TIMEFRAME}: opening-range break + retest + confirmation)`
+        : strategyMode === 'scalp'
         ? (modelFor('scalp', SettingsStore.toEngineConfig(SettingsStore.getActive())) === 'ema'
             ? 'Scalping (EMA Cross + RSI + ATR TP)'
             : `ICT Scalping (${SCALP_TIMEFRAME}: Liquidity Sweep + CHoCH + FVG/IFVG)`)
@@ -405,8 +410,8 @@ app.get('/api/mode', requireAuth, (req, res) => {
 
 app.post('/api/mode', requireAuth, (req, res) => {
   const mode = req.body?.mode;
-  if (!['ict', 'scalp'].includes(mode)) {
-    return res.status(400).json({ error: 'mode must be ict or scalp' });
+  if (!['ict', 'scalp', 'orb'].includes(mode)) {
+    return res.status(400).json({ error: 'mode must be ict, scalp or orb' });
   }
   strategyMode = mode;
   console.log('[SERVER] Strategy mode switched to', strategyMode);
@@ -642,7 +647,7 @@ app.post('/api/backtest', requireAuth, async (req, res) => {
     const slippage = num(body.slippage, 0, 0.01, 0.00002);
     const startingBalance = num(body.startingBalance, 100, 1e9, 10000);
     const riskPerTrade = num(body.riskPerTrade, 0.1, 10, 1);
-    const mode = body.mode === 'scalp' ? 'scalp' : 'ict';
+    const mode = parseMode(body.mode);
     const timeframe = activeTimeframe(mode);
 
     let raw;
@@ -711,7 +716,7 @@ app.post('/api/backtest/compare', requireAuth, async (req, res) => {
     const spread = num(body.spread, 0, 0.01, 0.0001);
     const slippage = num(body.slippage, 0, 0.01, 0.00002);
     const riskPerTrade = num(body.riskPerTrade, 0.1, 10, 1);
-    const mode = body.mode === 'scalp' ? 'scalp' : 'ict';
+    const mode = parseMode(body.mode);
     const timeframe = activeTimeframe(mode);
 
     let raw;

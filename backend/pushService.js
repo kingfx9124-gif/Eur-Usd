@@ -199,7 +199,7 @@ const PLAN_TEXT = { 1: 'take all at TP1', 2: 'hold to TP2', 3: 'half at TP1, SL 
 function notifyEntry(e) {
   const buy = e.signal === 'BUY';
   const mode = e.mode || e.strategyMode;
-  const modeLabel = mode === 'scalp' ? (e.model === 'ema' ? 'Scalp·EMA' : 'Scalp') : 'ICT';
+  const modeLabel = mode === 'orb' ? 'ORB' : mode === 'scalp' ? (e.model === 'ema' ? 'Scalp·EMA' : 'Scalp') : 'ICT';
   const entryPx = e.entry ?? e.suggestedEntry;
   const limit = e.entryType === 'limit';
   const until = e.entryExpiresAt ? hhmmUtc(e.entryExpiresAt) : null;
