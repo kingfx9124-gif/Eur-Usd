@@ -277,9 +277,9 @@ async function loadStatus() {
     if (status.killZone) {
       els.killzoneLabel.textContent = status.killZone.inZone ? status.killZone.activeSession.toUpperCase() : 'DORMANT';
       els.killzoneLabel.style.color = status.killZone.inZone ? 'var(--green)' : 'var(--yellow)';
-      els.killzoneWindow.textContent = status.killZone.inZone
-        ? status.killZone.windowUtc
-        : status.killZone.sessions.map(s => `${s.name} ${s.windowUtc}`).join(' | ');
+      els.killzoneWindow.style.whiteSpace = 'pre-line';
+      els.killzoneWindow.textContent = kzWindowText(status.killZone);
+      startClockLine();
     }
   } catch (err) {
     console.error('[FRONTEND] Status load error:', err);
@@ -310,15 +310,15 @@ async function loadPrice() {
 
 function updateModeButton() {
   if (!els.modeBtn) return;
-  const scalp = state.strategyMode === 'scalp';
-  els.modeBtn.textContent = `Strategy: ${scalp ? 'SCALPING' : 'ICT'}`;
-  els.modeBtn.classList.toggle('scalp', scalp);
+  const m = state.strategyMode;
+  els.modeBtn.textContent = `Strategy: ${m === 'orb' ? 'ORB' : m === 'scalp' ? 'SCALPING' : 'ICT'}`;
+  els.modeBtn.classList.toggle('scalp', m !== 'ict');
 }
 
 async function loadStrategyMode() {
   try {
     const mode = await apiGet('/api/mode');
-    state.strategyMode = mode.mode === 'scalp' ? 'scalp' : 'ict';
+    state.strategyMode = ['scalp', 'orb'].includes(mode.mode) ? mode.mode : 'ict';
     updateModeButton();
   } catch (err) {
     console.error('[FRONTEND] Mode load error:', err);
@@ -326,13 +326,13 @@ async function loadStrategyMode() {
 }
 
 async function toggleStrategyMode() {
-  const next = state.strategyMode === 'scalp' ? 'ict' : 'scalp';
+  const next = state.strategyMode === 'ict' ? 'scalp' : state.strategyMode === 'scalp' ? 'orb' : 'ict';   // ICT → SCALP → ORB → ICT
   els.modeBtn.disabled = true;
   try {
     const res = await apiPost('/api/mode', { mode: next });
-    state.strategyMode = res.mode === 'scalp' ? 'scalp' : 'ict';
+    state.strategyMode = ['scalp', 'orb'].includes(res.mode) ? res.mode : 'ict';
     updateModeButton();
-    showToast(`Switched to ${state.strategyMode === 'scalp' ? 'scalping' : 'ICT kill-zone'} mode.`, 'success');
+    showToast(`Switched to ${state.strategyMode === 'orb' ? 'ORB opening-range' : state.strategyMode === 'scalp' ? 'scalping' : 'ICT kill-zone'} mode.`, 'success');
   } catch (err) {
     handleApiError(err, 'switch strategy mode');
   } finally {
@@ -400,9 +400,9 @@ function updateBiasDisplay(setup) {
   if (setup.killZone) {
     els.killzoneLabel.textContent = setup.killZone.inZone ? setup.killZone.activeSession.toUpperCase() : 'DORMANT';
     els.killzoneLabel.style.color = setup.killZone.inZone ? 'var(--green)' : 'var(--yellow)';
-    els.killzoneWindow.textContent = setup.killZone.inZone
-      ? setup.killZone.windowUtc
-      : setup.killZone.sessions.map(s => `${s.name} ${s.windowUtc}`).join(' | ');
+    els.killzoneWindow.style.whiteSpace = 'pre-line';
+    els.killzoneWindow.textContent = kzWindowText(setup.killZone);
+    startClockLine();
   }
 }
 
@@ -445,9 +445,10 @@ function renderSetup(setup) {
 
   animateNumber(els.scoreNumber, setup.score);
 
+  const isOrb = setup.strategyMode === 'orb' || setup.model === 'orb';
   const isScalp = setup.strategyMode === 'scalp' || setup.setupType === 'scalp';
-  const stratLabel = isScalp
-    ? (setup.model === 'ema' || setup.setupType === 'scalp' ? 'SCALP · EMA' : 'SCALP · ICT')
+  const stratLabel = isOrb ? 'ORB · OPENING RANGE' : isScalp
+    ? (setup.model === 'ema' ? 'SCALP · EMA' : 'SCALP · ICT')
     : 'ICT';
   const isTrade = setup.signal === 'BUY' || setup.signal === 'SELL';
   const entryTypeLabel = setup.entryType === 'limit' ? 'LIMIT — wait for price to come to entry'
@@ -509,6 +510,40 @@ function animateNumber(el, target) {
 // ═══════════════════════════════════════════════════════════════
 
 const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ── Session times shown in BOTH UTC and the phone's own time ──
+const _hh = n => String(n).padStart(2, '0');
+function utcHourToLocal(h, m = 0) {
+  const d = new Date(); d.setUTCHours(h, m, 0, 0);
+  return `${_hh(d.getHours())}:${_hh(d.getMinutes())}`;
+}
+// "07:00-11:00 UTC"  ->  "07:00–11:00 UTC  =  08:00–12:00 your time"
+function dualWindow(str) {
+  const m = /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2}) UTC$/.exec(String(str || '').trim());
+  if (!m) return str;
+  const a = utcHourToLocal(+m[1], +m[2]), b = utcHourToLocal(+m[3], +m[4]);
+  return `${_hh(m[1])}:${m[2]}–${_hh(m[3])}:${m[4]} UTC  =  ${a}–${b} your time`;
+}
+function kzWindowText(kz) {
+  if (!kz) return '';
+  if (kz.inZone) return dualWindow(kz.windowUtc);
+  return (kz.sessions || []).filter(x => x.windowUtc && !/^(\d+):00-\1:00 UTC$/.test(x.windowUtc))
+    .map(x => `${x.name}\n${dualWindow(x.windowUtc)}`).join('\n\n');
+}
+function startClockLine() {
+  const anchor = els.killzoneWindow; if (!anchor || document.getElementById('clockLine')) return;
+  anchor.style.whiteSpace = 'pre-line';
+  const el = document.createElement('div'); el.id = 'clockLine';
+  el.style.cssText = 'margin-top:10px;font-size:13px;opacity:.9;white-space:pre-line';
+  anchor.insertAdjacentElement('afterend', el);
+  const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || 'your time').replace('_', ' ');
+  const tick = () => {
+    const n = new Date();
+    el.textContent = `Now: ${_hh(n.getUTCHours())}:${_hh(n.getUTCMinutes())} UTC  =  ${_hh(n.getHours())}:${_hh(n.getMinutes())} (${tz})`;
+  };
+  tick(); setInterval(tick, 15000);
+}
+
 const fx = v => (v === null || v === undefined) ? '--' : Number(v).toFixed(5);
 
 async function loadSignals() {
@@ -564,7 +599,7 @@ function renderSignals(list, max) {
   if (!list.length) { els.signalList.innerHTML = '<div class="signal-empty">BUY/SELL setups will appear here (manual and from the watcher).</div>'; return; }
   els.signalList.innerHTML = list.map(s => {
     const when = new Date(s.loggedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const modeTag = s.mode === 'scalp' ? (s.model === 'ema' ? 'SCALP·EMA' : 'SCALP') : 'ICT';
+    const modeTag = s.mode === 'orb' ? 'ORB' : s.mode === 'scalp' ? (s.model === 'ema' ? 'SCALP·EMA' : 'SCALP') : 'ICT';
     const tag = modeTag + (s.timeframe ? ' ' + s.timeframe : '') + (s.source === 'watcher' ? ' · AUTO' : '');
     return `<div class="signal-item ${escHtml(s.signal).toLowerCase()}">
       <span class="signal-time">${escHtml(when)}</span>
@@ -698,6 +733,20 @@ const BT_FIELDS = [
   { key: 'SC_MIN_ATR_PRICE',       label: 'Scalp v7: Min ATR (price)', hint: 'Skip quiet markets. 0.0003 = 3 pips, 0 = off', step: '0.00005' },
   { key: 'SC_MAX_ATR_PRICE',       label: 'Scalp v7: Max ATR (price)', hint: 'Skip news spikes. 0.0015 = 15 pips, 0 = off', step: '0.00005' },
   { key: 'SC_NEWS_MODE',           label: 'Scalp v7: News Blackout', hint: '1 = no scalps around CPI / NFP / FOMC' },
+  { key: 'SC_ORB_LONDON',          label: 'ORB: Trade London Open',  hint: '1 = first 5m candle of London' },
+  { key: 'SC_ORB_NY',              label: 'ORB: Trade New York Open', hint: '1 = first 5m candle at 08:00 ET' },
+  { key: 'SC_ORB_MIN_RANGE_ATR',   label: 'ORB: Min Range (ATR)',   hint: 'Opening candle too small = noise', step: '0.1' },
+  { key: 'SC_ORB_MAX_RANGE_ATR',   label: 'ORB: Max Range (ATR)',   hint: 'Too big = stop too wide', step: '0.1' },
+  { key: 'SC_ORB_RETEST_MAX_MIN',  label: 'ORB: Retest Within (min)', hint: 'Retest later than this after the break = skipped' },
+  { key: 'SC_ORB_MAX_AGE_MIN',     label: 'ORB: Window After Open (min)', hint: 'No new ORB entries after this' },
+  { key: 'SC_ORB_RETEST_TOL_ATR',  label: 'ORB: Retest Tolerance (ATR)', hint: 'How close to the edge counts', step: '0.05' },
+  { key: 'SC_ORB_MIN_ER',          label: 'ORB: Min Trend Efficiency', hint: 'Below this = chop, skipped (0-1)', step: '0.05' },
+  { key: 'SC_ORB_REQUIRE_HTF',     label: 'ORB: Require 1H Trend',  hint: '1 = must agree with the 1H trend' },
+  { key: 'SC_ORB_SL_BUFFER_ATR',   label: 'ORB: Stop Buffer (ATR)', hint: 'Beyond the signal bar', step: '0.05' },
+  { key: 'SC_ORB_MAX_SL_ATR',      label: 'ORB: Max Stop (ATR)',    hint: 'Reject wider stops', step: '0.1' },
+  { key: 'SC_ORB_MAX_WICK',        label: 'ORB: Max Rejection Wick', hint: 'Fraction of the confirmation candle', step: '0.05' },
+  { key: 'SC_ORB_TP1_R',           label: 'ORB: TP1 (R)',           hint: 'Partial target', step: '0.1' },
+  { key: 'SC_ORB_TP2_R',           label: 'ORB: TP2 (R)',           hint: 'Final target (1.5-2R)', step: '0.1' },
   { key: 'SCALP_MODEL',            label: 'Scalp Model',           hint: '1 = ICT on scalp timeframe (default), 2 = EMA cross + RSI' },
   { key: 'SCALP_HTF_GROUP_SIZE',   label: 'Scalp HTF Group',       hint: '0 = auto (12 on 5m = 1H bias)' },
   { key: 'SCALP_EMA_FAST',         label: 'Scalp EMA Fast',        hint: 'EMA model only — fast EMA period' },
@@ -727,8 +776,8 @@ let btActive   = null;
 // ICT view: everything except SCALP_*. Scalp view: the SCALP_* keys first, then the
 // ICT keys too — the default scalp model IS the ICT model on the 5m chart, so it
 // shares the swing / FVG / TP / session / entry settings with the ICT view.
-const btFieldMode = f => (f.key.startsWith('SCALP_') ? 'scalp' : 'ict');
-const btFieldsFor = selected => selected === 'scalp'
+const btFieldMode = f => ((f.key.startsWith('SCALP_') || f.key.startsWith('SC_')) ? 'scalp' : 'ict');
+const btFieldsFor = selected => (selected === 'scalp' || selected === 'orb')
   ? [...BT_FIELDS.filter(f => btFieldMode(f) === 'scalp'), ...BT_FIELDS.filter(f => btFieldMode(f) === 'ict').map(f => ({ ...f, hint: f.hint + ' (shared with ICT)' }))]
   : BT_FIELDS.filter(f => btFieldMode(f) === 'ict');
 
@@ -961,6 +1010,7 @@ function renderWatcher(w) {
     $w('watchEnabled').checked = c.enabled;
     $w('watchModeIct').checked = c.modes.includes('ict');
     $w('watchModeScalp').checked = c.modes.includes('scalp');
+    $w('watchModeOrb').checked = c.modes.includes('orb');
     $w('watchSessionOnly').checked = c.sessionOnly;
   }
   const res = Object.entries(w.lastResults || {}).map(([m, r]) => `${m.toUpperCase()}: ${r.status}${r.signal && r.signal !== 'HOLD' ? ' ' + r.signal : ''} — ${r.note || ''} (${fmtAgo(r.at)})`).join('<br>');
@@ -983,7 +1033,7 @@ async function loadWatcher() {
 }
 
 async function saveWatcher() {
-  const modes = [$w('watchModeIct').checked && 'ict', $w('watchModeScalp').checked && 'scalp'].filter(Boolean);
+  const modes = [$w('watchModeIct').checked && 'ict', $w('watchModeScalp').checked && 'scalp', $w('watchModeOrb').checked && 'orb'].filter(Boolean);
   if (!modes.length) { showToast('Pick at least one strategy to watch.', 'warning'); return; }
   try {
     const w = await apiPost('/api/watcher', { enabled: $w('watchEnabled').checked, intervalMin: Number($w('watchInterval').value), modes, sessionOnly: $w('watchSessionOnly').checked });

@@ -1,6 +1,6 @@
 /* Service worker: installable app shell + background push notifications.
    API calls are NEVER cached (always live); static files are network-first with an offline fallback. */
-const CACHE = 'eurusdbot-shell-v1';
+const CACHE = 'eurusdbot-shell-v2';
 const SHELL = ['/', '/index.html', '/app.js', '/style.css', '/manifest.json', '/icon-192.png'];
 
 self.addEventListener('install', e => {

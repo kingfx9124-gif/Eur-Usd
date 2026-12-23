@@ -289,7 +289,7 @@
         <div class="backtest-body">
           <div class="bt-settings-grid" id="btSettingsGrid"></div>
           <div class="bt-controls-row">
-            <div class="bt-control"><label>Strategy</label><select id="btMode"><option value="ict">ICT Kill Zone (15m)</option><option value="scalp">Scalping (5m)</option></select></div>
+            <div class="bt-control"><label>Strategy</label><select id="btMode"><option value="ict">ICT Kill Zone (15m)</option><option value="scalp">Scalping (5m)</option><option value="orb">ORB Opening Range (5m)</option></select></div>
             <div class="bt-control"><label>Spread (0.0001 = 1 pip)</label><input type="number" id="btSpread" value="0.00010" step="0.00001" min="0"></div>
             <div class="bt-control"><label>Slippage (price)</label><input type="number" id="btSlippage" value="0.00002" step="0.00001" min="0"></div>
             <div class="bt-control"><label>Start Balance ($)</label><input type="number" id="btStartBal" value="10000" step="1000" min="100"></div>
@@ -321,6 +321,7 @@
           <div class="watch-row">
             <label><input type="checkbox" id="watchModeIct" checked> ICT</label>
             <label><input type="checkbox" id="watchModeScalp"> Scalp</label>
+            <label><input type="checkbox" id="watchModeOrb"> ORB</label>
             <label><input type="checkbox" id="watchSessionOnly" checked> Only during sessions (saves API credits)</label>
           </div>
           <div class="watch-row">
